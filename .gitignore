@@ -1,0 +1,13 @@
+dist
+node_modules
+.env
+coverage
+*.tgz
+# Secrets that must never reach the repository
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+id_rsa*
+id_ed25519*

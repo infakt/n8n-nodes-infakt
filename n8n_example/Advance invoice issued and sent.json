@@ -1,0 +1,208 @@
+{
+  "name": "Advance invoice issued and sent",
+  "nodes": [
+    {
+      "id": "4c0cae42-a361-4fbb-96cd-4956765373e3",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6e41a141-e159-4d32-9103-da37e27e80da",
+      "name": "Create Advance Invoice",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "create",
+        "invoiceType": "advance",
+        "payment_method": "cash",
+        "currency": "PLN",
+        "client_company_name": "Testowa Spolka Przykladowa Sp. z o.o.",
+        "client_tax_code": "0001110009",
+        "client_country": "PL",
+        "client_street": "Przykladowa",
+        "client_street_number": "12",
+        "client_city": "Krakow",
+        "client_post_code": "30-001",
+        "client_business_activity_kind": "other_business",
+        "advance_price": 30750,
+        "servicesJson": "[{\"name\":\"Przykładowy projekt konsultingowy\",\"unit_net_price\":50000,\"quantity\":1,\"tax_symbol\":\"23\",\"unit\":\"szt.\"}]",
+        "notes": "Przykładowa faktura zaliczkowa z n8n. Dane fikcyjne.",
+        "waitForCompletion": true
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Issues an advance invoice (ZAL series) for a fictional client. Async create with Wait For Completion on, so the node returns the finished document under invoice_uuid. Amounts are in groszy. The advance is settled later by a final invoice: Invoice Type Final, with Previous Advance Invoice ID set to the numeric id of this advance.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "e5ce0e9f-42dd-41a6-9689-de64478d9b5b",
+      "name": "Handle Advance Creation Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "create_advance_invoice"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the async advance creation. Records the reason inFakt returned instead of ending the run with a bare failure."
+    },
+    {
+      "id": "4b616622-b425-40d6-9123-67472dd9d578",
+      "name": "Send Advance Invoice By Email",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "sendEmail",
+        "invoiceType": "advance",
+        "invoiceUuid": "={{ $(\"Create Advance Invoice\").item.json.invoice_uuid }}",
+        "printType": "original",
+        "locale": "pl",
+        "recipient": "ksiegowosc@testowa-spolka-przykladowa.example",
+        "sendCopy": false
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Delivers the advance invoice by email through inFakt and sets its status to sent. The recipient is overridden with a fictional address so no real mailbox is contacted.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "5b5b5d6c-56db-433f-8356-6ca887fc17f3",
+      "name": "Handle Advance Email Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "send_advance_email"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $(\"Create Advance Invoice\").item.json.invoice_uuid }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the email delivery. The advance invoice already exists at this point, so only the delivery failure is recorded."
+    },
+    {
+      "parameters": {
+        "content": "## Advance invoice issued and sent\n\nIssues an advance invoice (ZAL series) with **Wait For Completion**, and has inFakt e-mail it - inFakt renders the document itself, so no Get PDF step is needed. The line items describe the whole order (615.00 PLN gross); **Advance Price** is the part paid up front (307.50 PLN).\n\nSettle the advance later with a final invoice: **Invoice Type: Final**, with **Previous Advance Invoice ID** set to the numeric id of this advance.\n\nBefore use: pick your **inFakt API** credential and replace the fictional client. Amounts are in groszy.",
+        "height": 300,
+        "width": 460
+      },
+      "id": "3f776467-3326-4512-bcaa-df239bff99d8",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Create Advance Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Advance Invoice": {
+      "main": [
+        [
+          {
+            "node": "Send Advance Invoice By Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Advance Creation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Advance Invoice By Email": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle Advance Email Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

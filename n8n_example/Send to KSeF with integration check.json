@@ -1,0 +1,400 @@
+{
+  "name": "Send to KSeF with integration check",
+  "nodes": [
+    {
+      "id": "6f3bb74c-3246-48a6-a6aa-8c43671d5372",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        288
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "da1ef0c3-ee48-4b34-94ab-32ebcd8a682b",
+      "name": "Invoice To Send",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "REPLACE_WITH_INVOICE_UUID"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "The invoice to transmit to KSeF. It must already exist in inFakt - KSeF sends an existing document, it does not issue one."
+    },
+    {
+      "id": "5b42786e-f03d-44cd-b8ae-21394126258d",
+      "name": "Check KSeF Integration",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        288
+      ],
+      "parameters": {
+        "resource": "ksef",
+        "operation": "checkIntegration"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Checks whether the inFakt account has an active KSeF integration. Returns { active, incomes_last_fetched_at, costs_last_fetched_at, last_check_at }. Without an active integration every send is rejected, so this runs before anything is transmitted.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "15aa84ed-5c14-41be-bafb-f9c7244415ff",
+      "name": "Handle Integration Check Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        384
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "check_integration"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the integration check. A check that cannot be made is not a green light - the run stops here instead of sending blind."
+    },
+    {
+      "id": "558806c2-f297-49e3-81e6-d639ce5eb156",
+      "name": "Is KSeF Integrated",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "integrated",
+              "leftValue": "={{ $json.active }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Routes on the active flag Check Integration returns. The send branch runs only on an account with an active KSeF integration; on any other account the missing-integration branch executes."
+    },
+    {
+      "id": "34540a98-fcc5-4703-854f-222e3dbb5cf7",
+      "name": "Send Invoice To KSeF",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "sendToKsef",
+        "invoiceType": "vat",
+        "invoiceUuid": "={{ $(\"Invoice To Send\").item.json.invoice_uuid }}",
+        "informViaEmail": false
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Transmits the invoice to KSeF. The call is asynchronous - it only queues the document, so the KSeF number arrives later and is read by the status node below.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "97519ed6-c0b7-4c8f-b1f0-4f702958f88f",
+      "name": "Get KSeF Document Status",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "ksef",
+        "operation": "getDocumentStatus",
+        "documentUuid": "={{ $(\"Invoice To Send\").item.json.invoice_uuid }}"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Reads back the transmission state of the document. This is the completion step for the asynchronous send: it reports whether KSeF accepted the invoice and under which KSeF number.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "57d35985-3992-40a4-8e34-7381e369d75c",
+      "name": "Handle KSeF Send Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "send_to_ksef"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $(\"Invoice To Send\").item.json.invoice_uuid }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the transmission itself - a rejection by KSeF or by inFakt once the document is already queued."
+    },
+    {
+      "id": "ffd6e941-d4e7-44c5-8d73-93feaa713ad1",
+      "name": "Handle KSeF Status Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "get_document_status"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $(\"Invoice To Send\").item.json.invoice_uuid }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the status read. The document may already be queued at this point, so this records only that its state could not be confirmed."
+    },
+    {
+      "id": "8b0166e8-4810-4d99-a936-4a1cc101e1f7",
+      "name": "Handle Missing KSeF Integration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "ksef_not_integrated"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $(\"Invoice To Send\").item.json.invoice_uuid }}"
+            },
+            {
+              "id": "message",
+              "name": "message",
+              "type": "string",
+              "value": "KSeF integration is not active on this inFakt account - the invoice was not transmitted. Enable the KSeF integration in the inFakt panel and run again."
+            },
+            {
+              "id": "integration_check",
+              "name": "integration_check",
+              "type": "string",
+              "value": "={{ JSON.stringify($json) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "The missing-integration branch. KSeF integration is enabled by the account owner in the inFakt panel and cannot be turned on through the API, so the workflow reports it instead of retrying."
+    },
+    {
+      "id": "ff1a2637-2c22-48d9-ad3a-96d4534de6ba",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ],
+      "parameters": {
+        "content": "## KSeF send with integration check\n\nCheck Integration returns `{ active, incomes_last_fetched_at, costs_last_fetched_at, last_check_at }`, and the IF tests `active` only.\n\nThe send branch runs only on an account with an active KSeF integration. On an account without it the missing-integration branch executes instead.\n\nKSeF integration is enabled by the account owner in the inFakt panel; there is no API to turn it on.",
+        "width": 460,
+        "height": 260
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Invoice To Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Invoice To Send": {
+      "main": [
+        [
+          {
+            "node": "Check KSeF Integration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check KSeF Integration": {
+      "main": [
+        [
+          {
+            "node": "Is KSeF Integrated",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Integration Check Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is KSeF Integrated": {
+      "main": [
+        [
+          {
+            "node": "Send Invoice To KSeF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Missing KSeF Integration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Invoice To KSeF": {
+      "main": [
+        [
+          {
+            "node": "Get KSeF Document Status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle KSeF Send Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get KSeF Document Status": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle KSeF Status Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

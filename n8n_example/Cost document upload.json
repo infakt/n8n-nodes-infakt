@@ -1,0 +1,269 @@
+{
+  "name": "Cost document upload",
+  "nodes": [
+    {
+      "id": "44a261f1-4963-4984-aa94-5061c3911a44",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "dc03ca03-a983-43da-abb0-e475d9f45e32",
+      "name": "Cost Document Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "file_name",
+              "name": "file_name",
+              "type": "string",
+              "value": "faktura-kosztowa-przyklad.pdf"
+            },
+            {
+              "id": "file_base64",
+              "name": "file_base64",
+              "type": "string",
+              "value": "JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgMzAwIDEyMF0vQ29udGVudHMgNCAwIFIvUmVzb3VyY2VzPDwvRm9udDw8L0YxIDUgMCBSPj4+Pj4+ZW5kb2JqCjQgMCBvYmo8PC9MZW5ndGggOTQ+PnN0cmVhbQpCVCAvRjEgMTAgVGYgMjAgODAgVGQgKEZha3R1cmEga29zenRvd2EgLSB0ZXN0IHNhbmRib3gpIFRqIDAgLTIwIFRkIChCcnV0dG86IDEyMywwMCBQTE4pIFRqIEVUCmVuZHN0cmVhbQplbmRvYmoKNSAwIG9iajw8L1R5cGUvRm9udC9TdWJ0eXBlL1R5cGUxL0Jhc2VGb250L0hlbHZldGljYT4+ZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEgMCBSPj4="
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "A scanned cost invoice as base64. In production this field comes from an email attachment or a drive download; here it is a small fictional PDF so the run touches no real document."
+    },
+    {
+      "id": "8534d8da-629c-40a2-a92f-364a42a24a3c",
+      "name": "Prepare Cost File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "file_base64",
+        "options": {
+          "dataIsBase64": true,
+          "fileName": "faktura-kosztowa-przyklad.pdf",
+          "mimeType": "application/pdf"
+        }
+      },
+      "notes": "Turns the base64 string into the binary property the inFakt upload reads. Cost Upload takes a file, not JSON fields - inFakt reads the amounts off the document itself."
+    },
+    {
+      "id": "eb399933-2536-4b76-9ab6-2a528805a142",
+      "name": "Upload Cost Document",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "resource": "cost",
+        "operation": "upload",
+        "binaryPropertyName": "data",
+        "fileName": "={{ $(\"Cost Document Data\").item.json.file_name }}"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Uploads the scanned document to inFakt costs. inFakt processes it on its side, so the response carries the cost uuid and a processing state rather than final amounts - those are read back below.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "a3395ad8-26ca-4d44-be2d-aa0170ed96a3",
+      "name": "Handle Cost Upload Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "upload_cost"
+            },
+            {
+              "id": "file_name",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $(\"Cost Document Data\").item.json.file_name }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the upload - a rejected file type, a size limit or an inFakt-side refusal. Records the reason so the document can be re-sent by hand."
+    },
+    {
+      "id": "939e2330-68e9-4f12-9a83-d8cf4bce6743",
+      "name": "Get Uploaded Cost",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "cost",
+        "operation": "get",
+        "costUuid": "={{ $json.uuid }}"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Reads the cost back by uuid to confirm inFakt accepted the document. Amounts inFakt recognises on it are in groszy.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "db8ccd4e-43c2-4888-86b7-a59ad410d84e",
+      "name": "Handle Cost Read Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "get_cost"
+            },
+            {
+              "id": "file_name",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $(\"Cost Document Data\").item.json.file_name }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the read-back. The file is already in inFakt at this point, so only the failed confirmation is recorded."
+    },
+    {
+      "id": "bd8f5dc0-c1d6-44bf-a495-e5e30512e46a",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ],
+      "parameters": {
+        "content": "## Cost document upload\n\nCost Upload takes a binary file, not JSON fields, so the base64 payload is converted with Convert to File first.\n\ninFakt reads the amounts from the scan itself; a blank or synthetic PDF leaves them empty. For a blank PDF like the one in this example the read-back returns net_price, gross_price and the dates as null, while kind is document_scan.\n\nAmounts inFakt does recognise are in groszy.",
+        "width": 460,
+        "height": 240
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Cost Document Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cost Document Data": {
+      "main": [
+        [
+          {
+            "node": "Prepare Cost File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Cost File": {
+      "main": [
+        [
+          {
+            "node": "Upload Cost Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload Cost Document": {
+      "main": [
+        [
+          {
+            "node": "Get Uploaded Cost",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Cost Upload Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Uploaded Cost": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle Cost Read Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

@@ -1,0 +1,246 @@
+{
+  "name": "Mark invoice paid by number",
+  "nodes": [
+    {
+      "id": "74c3601d-8731-420f-8d16-148eab6339ac",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "eb795b22-86ec-4922-9c12-84f8bacd4ac9",
+      "name": "Payment Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "invoice_number",
+              "name": "invoice_number",
+              "type": "string",
+              "value": "1/10/2026"
+            },
+            {
+              "id": "paid_date",
+              "name": "paid_date",
+              "type": "string",
+              "value": "2026-10-21"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "The payment as it would arrive from a bank statement: the invoice number printed on the transfer title and the date the money landed."
+    },
+    {
+      "id": "6ccd7a28-05e0-41a8-a65e-cc6619ab662b",
+      "name": "Find Invoice By Number",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "find",
+        "invoiceType": "vat",
+        "searchBy": "number",
+        "query": "={{ $json.invoice_number }}",
+        "returnAll": false,
+        "limit": 1
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Always Output Data: an unknown number gives an empty item, so Mark Paid fails on the missing UUID and the run ends in Handle Mark Paid Error instead of stopping without a trace.",
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "467fae3f-895c-46ad-9c2a-5f5e0d9fb236",
+      "name": "Handle Invoice Lookup Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "find_invoice"
+            },
+            {
+              "id": "invoice_number",
+              "name": "invoice_number",
+              "type": "string",
+              "value": "={{ $(\"Payment Data\").item.json.invoice_number }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the lookup. Marking a payment on the wrong document is worse than not marking it, so the run stops here with the reason recorded."
+    },
+    {
+      "id": "ff0d826b-d714-4122-a698-df0853672bcd",
+      "name": "Mark Invoice Paid",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "markPaid",
+        "invoiceType": "vat",
+        "invoiceUuid": "={{ $json.uuid }}",
+        "paidDate": "={{ $(\"Payment Data\").item.json.paid_date }}",
+        "allowCorrection": false,
+        "waitForCompletion": true
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Records the payment. Mark Paid is asynchronous; Wait For Completion polls the task for up to 60 seconds and returns the invoice once it is marked paid.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c1ef0570-cf81-4310-bfa1-6c24c793dfe3",
+      "name": "Handle Mark Paid Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "mark_paid"
+            },
+            {
+              "id": "invoice_number",
+              "name": "invoice_number",
+              "type": "string",
+              "value": "={{ $(\"Payment Data\").item.json.invoice_number }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of Mark Paid. Records which invoice could not be settled so the payment can be reconciled by hand."
+    },
+    {
+      "parameters": {
+        "content": "## Mark invoice paid by number\n\nTakes an invoice number and payment date the way they arrive from a bank statement, finds the VAT invoice, marks it paid and waits for the async task. With **Wait For Completion** Mark Paid returns the invoice itself, so its `status` (`paid`) and `paid_date` are already in the output - no extra Get is needed. An unknown number ends in the Mark Paid error branch.\n\nBefore use: pick your **inFakt API** credential and feed **Payment Data** from your bank import. **Mark Paid changes a real payment state.**",
+        "height": 300,
+        "width": 460
+      },
+      "id": "457c6fbd-c7be-4724-a5f9-87c81958a4c0",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Payment Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Payment Data": {
+      "main": [
+        [
+          {
+            "node": "Find Invoice By Number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Invoice By Number": {
+      "main": [
+        [
+          {
+            "node": "Mark Invoice Paid",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Invoice Lookup Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Invoice Paid": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle Mark Paid Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

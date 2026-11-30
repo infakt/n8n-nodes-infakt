@@ -1,0 +1,379 @@
+{
+  "name": "Client upsert by NIP",
+  "nodes": [
+    {
+      "id": "358f3463-fca3-4adf-8564-7b42c4b64d2a",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "4576b6f0-3237-45cc-b749-5dc503af8d71",
+      "name": "Client Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "nip",
+              "name": "nip",
+              "type": "string",
+              "value": "0002220007"
+            },
+            {
+              "id": "company_name",
+              "name": "company_name",
+              "type": "string",
+              "value": "Przykladowy Klient Testowy Sp. z o.o."
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "type": "string",
+              "value": "kontakt@przykladowy-klient-testowy.example"
+            },
+            {
+              "id": "phone_number",
+              "name": "phone_number",
+              "type": "string",
+              "value": "+48 000 000 000"
+            },
+            {
+              "id": "street",
+              "name": "street",
+              "type": "string",
+              "value": "Testowa"
+            },
+            {
+              "id": "street_number",
+              "name": "street_number",
+              "type": "string",
+              "value": "7"
+            },
+            {
+              "id": "city",
+              "name": "city",
+              "type": "string",
+              "value": "Warszawa"
+            },
+            {
+              "id": "postal_code",
+              "name": "postal_code",
+              "type": "string",
+              "value": "00-000"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Fictional client record used as the upsert input. The NIP has a valid checksum but belongs to no real company."
+    },
+    {
+      "id": "89825b4f-34d7-4d79-a8a5-ff5c22cd096e",
+      "name": "Find Client By NIP",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "resource": "client",
+        "operation": "find",
+        "searchBy": "nip",
+        "query": "={{ $json.nip }}",
+        "returnAll": false,
+        "limit": 1
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Looks the client up by NIP (exact match). Always Output Data is on so an empty result still produces one item and the create branch can run.",
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c7d70222-18fd-4ece-a5f5-8b27e95d2705",
+      "name": "Handle Client Lookup Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "find_client"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the lookup. Without a reliable lookup result the workflow must not create a possibly duplicate client, so the run ends here with the reason recorded."
+    },
+    {
+      "id": "b079788e-e09c-4b27-91b2-f513c54afea3",
+      "name": "Client Exists",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "has-id",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "number",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "notes": "Decides between update and create. The lookup returns an item with an id only when a client with this NIP already exists."
+    },
+    {
+      "id": "eea34b6b-bfec-4f35-87bf-e55ea11521e4",
+      "name": "Update Existing Client",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "client",
+        "operation": "update",
+        "clientId": "={{ $json.id }}",
+        "business_activity_kind": "other_business",
+        "company_name": "={{ $(\"Client Data\").item.json.company_name }}",
+        "nip": "={{ $(\"Client Data\").item.json.nip }}",
+        "email": "={{ $(\"Client Data\").item.json.email }}",
+        "phone_number": "={{ $(\"Client Data\").item.json.phone_number }}",
+        "street": "={{ $(\"Client Data\").item.json.street }}",
+        "street_number": "={{ $(\"Client Data\").item.json.street_number }}",
+        "city": "={{ $(\"Client Data\").item.json.city }}",
+        "postal_code": "={{ $(\"Client Data\").item.json.postal_code }}",
+        "country": "PL"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Partial update of the client found by NIP. Only the fields given here are sent to inFakt.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "6d8cc4d7-7c12-4819-9929-a43728e57f25",
+      "name": "Create New Client",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "resource": "client",
+        "operation": "create",
+        "business_activity_kind": "other_business",
+        "company_name": "={{ $(\"Client Data\").item.json.company_name }}",
+        "nip": "={{ $(\"Client Data\").item.json.nip }}",
+        "email": "={{ $(\"Client Data\").item.json.email }}",
+        "phone_number": "={{ $(\"Client Data\").item.json.phone_number }}",
+        "street": "={{ $(\"Client Data\").item.json.street }}",
+        "street_number": "={{ $(\"Client Data\").item.json.street_number }}",
+        "city": "={{ $(\"Client Data\").item.json.city }}",
+        "postal_code": "={{ $(\"Client Data\").item.json.postal_code }}",
+        "country": "PL"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Creates the client when no record with this NIP exists. Business activity kind other_business requires the company name and the NIP.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Client upsert by NIP\n\nLooks the client up by NIP and updates the existing record or creates a new one. A failed lookup stops the run instead of risking a duplicate client; a refused update or create ends in its own error branch.\n\nBefore use: pick your **inFakt API** credential and feed **Client Data** from your own source (CRM, sheet, form).",
+        "height": 300,
+        "width": 460
+      },
+      "id": "1e450e5b-1b29-4291-8b8b-82bebfb0eeac",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ]
+    },
+    {
+      "id": "c6c81961-1cba-4cc2-a4a9-f8c4d5ea6252",
+      "name": "Handle Client Save Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "save_client"
+            },
+            {
+              "id": "nip",
+              "name": "nip",
+              "type": "string",
+              "value": "={{ $(\"Client Data\").item.json.nip }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of Update and Create: inFakt refused the client data (e.g. an invalid NIP). The reason is recorded with the NIP it concerns."
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Client Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Client Data": {
+      "main": [
+        [
+          {
+            "node": "Find Client By NIP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Client By NIP": {
+      "main": [
+        [
+          {
+            "node": "Client Exists",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Client Lookup Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Client Exists": {
+      "main": [
+        [
+          {
+            "node": "Update Existing Client",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create New Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Existing Client": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle Client Save Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create New Client": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle Client Save Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

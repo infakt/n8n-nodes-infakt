@@ -1,0 +1,18 @@
+{
+	"node": "@infakt/n8n-nodes-infakt.inFakt",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Finance & Accounting"],
+	"resources": {
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/infakt/n8n-nodes-infakt#readme"
+			}
+		],
+		"credentialDocumentation": [
+			{
+				"url": "https://docs.infakt.pl/"
+			}
+		]
+	}
+}

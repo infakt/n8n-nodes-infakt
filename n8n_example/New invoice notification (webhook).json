@@ -1,0 +1,190 @@
+{
+  "name": "New invoice notification (webhook)",
+  "nodes": [
+    {
+      "id": "662fa9dd-a6d1-4b86-b3db-0068d75481e7",
+      "name": "New Invoice Webhook",
+      "type": "@infakt/n8n-nodes-infakt.inFaktTrigger",
+      "typeVersion": 2,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {
+        "events": [
+          "draft_invoice_created"
+        ]
+      },
+      "credentials": {
+        "inFaktWebhookApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt Webhook API"
+        }
+      },
+      "notes": "Starts on the draft_invoice_created event. inFakt has no API for registering webhooks, so the production URL of this node has to be entered by hand in inFakt under Ustawienia - Inne opcje - Webhooki and verified there. Deleting, copying or re-importing this node gives it a new URL, which has to be entered in inFakt again."
+    },
+    {
+      "id": "d2b9e990-852b-4356-939b-65d6043321e2",
+      "name": "Get Invoice Details",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "get",
+        "invoiceType": "vat",
+        "invoiceUuid": "={{ $json.resource.uuid }}"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Fetches the full invoice. The webhook payload carries only the document uuid when the webhook is configured as \"bez danych poufnych\" in inFakt, so the amounts and the client have to be read here.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "47ae2f70-4443-43dc-b154-4301cb34dfd0",
+      "name": "Handle Invoice Fetch Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "get_invoice"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $(\"New Invoice Webhook\").item.json.resource.uuid }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the lookup. The webhook has already been answered with 200 at this point, so inFakt will not retry - the reason is recorded here instead of being lost."
+    },
+    {
+      "id": "18673412-30bf-4503-8e4c-d28dd24bf7b6",
+      "name": "Build Notification",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "invoice_number",
+              "name": "invoice_number",
+              "type": "string",
+              "value": "={{ $json.number }}"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $json.uuid }}"
+            },
+            {
+              "id": "client_name",
+              "name": "client_name",
+              "type": "string",
+              "value": "={{ $json.client_company_name }}"
+            },
+            {
+              "id": "gross_price_groszy",
+              "name": "gross_price_groszy",
+              "type": "number",
+              "value": "={{ $json.gross_price }}"
+            },
+            {
+              "id": "currency",
+              "name": "currency",
+              "type": "string",
+              "value": "={{ $json.currency }}"
+            },
+            {
+              "id": "notification_text",
+              "name": "notification_text",
+              "type": "string",
+              "value": "=New invoice {{ $json.number }} for {{ $json.client_company_name }}: {{ ($json.gross_price / 100).toFixed(2) }} {{ $json.currency }} gross, due {{ $json.payment_date }}."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Formats the notification payload. inFakt reports amounts in groszy, so gross_price is divided by 100 only for the human-readable line - the raw grosz value is kept alongside it."
+    },
+    {
+      "parameters": {
+        "content": "## New invoice notification (webhook)\n\nStarts on the inFakt `draft_invoice_created` webhook, fetches the full invoice and builds a notification you can send on (Slack, e-mail, chat).\n\ninFakt has no API for registering webhooks: activate the workflow and paste this trigger's **production URL** in inFakt by hand. After clicking **Zweryfikuj** (Verify) there, copy the webhook's secret key from inFakt into an **inFakt Webhook API** credential and choose it on the trigger - until then every event is refused with 401. Amounts arrive in groszy.",
+        "height": 300,
+        "width": 460
+      },
+      "id": "cc20e3c5-18d7-48f9-910d-20a2bddebdd7",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "New Invoice Webhook": {
+      "main": [
+        [
+          {
+            "node": "Get Invoice Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice Details": {
+      "main": [
+        [
+          {
+            "node": "Build Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Invoice Fetch Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

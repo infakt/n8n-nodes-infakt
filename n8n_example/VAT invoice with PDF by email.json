@@ -1,0 +1,208 @@
+{
+  "name": "VAT invoice with PDF by email",
+  "nodes": [
+    {
+      "id": "5cdd3332-5e66-488a-abd6-240c1ce8ddcb",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        96
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "f9903919-0f9a-4214-bbfa-7e890125e327",
+      "name": "Create VAT Invoice",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "create",
+        "invoiceType": "vat",
+        "kind": "vat",
+        "payment_method": "cash",
+        "currency": "PLN",
+        "client_company_name": "Testowa Spolka Przykladowa Sp. z o.o.",
+        "client_tax_code": "0001110009",
+        "client_country": "PL",
+        "client_street": "Przykladowa",
+        "client_street_number": "12",
+        "client_city": "Krakow",
+        "client_post_code": "30-001",
+        "client_business_activity_kind": "other_business",
+        "servicesJson": "[{\"name\":\"Przykładowe usługi konsultingowe\",\"unit_net_price\":150000,\"quantity\":1,\"tax_symbol\":\"23\",\"unit\":\"szt.\"}]",
+        "notes": "Przykładowa faktura z n8n. Dane fikcyjne.",
+        "waitForCompletion": true
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Creates a VAT invoice for a fictional client. Async create with Wait For Completion on, so the node returns the finished invoice (field invoice_uuid, not uuid). Amounts are in groszy. Payment method is cash because a transfer invoice requires a bank account on the company profile.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "1e4ab19a-6ede-4e72-9e05-2380066ce8e2",
+      "name": "Handle Invoice Creation Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "create_invoice"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the async invoice creation. Captures the reason inFakt returned so the run ends with a readable record instead of a bare failure."
+    },
+    {
+      "id": "7e078b03-8036-4726-a505-68d93a5c024e",
+      "name": "Send Invoice By Email",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "sendEmail",
+        "invoiceType": "vat",
+        "invoiceUuid": "={{ $(\"Create VAT Invoice\").item.json.invoice_uuid }}",
+        "printType": "original",
+        "locale": "pl",
+        "recipient": "ksiegowosc@testowa-spolka-przykladowa.example",
+        "sendCopy": false
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Delivers the invoice by email through inFakt and sets its status to sent. The recipient is overridden with a fictional address so no real mailbox is contacted.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "544e0eb7-3236-43f7-bb60-85b0159c44cc",
+      "name": "Handle Email Delivery Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "send_email"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $(\"Create VAT Invoice\").item.json.invoice_uuid }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the email delivery. The invoice already exists at this point, so only the delivery failure is recorded."
+    },
+    {
+      "parameters": {
+        "content": "## VAT invoice with PDF by email\n\nIssues a VAT invoice with **Wait For Completion**, and has inFakt e-mail it to the client in the chosen print type and language. inFakt renders the document itself, so no Get PDF step is needed; add one only to keep the file in the workflow. Creation and delivery each have their own error branch.\n\nBefore use: pick your **inFakt API** credential, replace the fictional client and the recipient address. Amounts are in groszy (100 = 1,00 zł). Payment is `cash` - `transfer` requires a bank account on the inFakt company profile.",
+        "height": 300,
+        "width": 460
+      },
+      "id": "b58b5cf4-1b96-4e57-9f49-61ec2976f1f3",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ]
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Create VAT Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create VAT Invoice": {
+      "main": [
+        [
+          {
+            "node": "Send Invoice By Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Invoice Creation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Invoice By Email": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Handle Email Delivery Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

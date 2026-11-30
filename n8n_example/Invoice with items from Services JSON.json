@@ -1,0 +1,298 @@
+{
+  "name": "Invoice with items from Services JSON",
+  "nodes": [
+    {
+      "id": "4878d915-f5c9-4483-a02d-fce4f5fac732",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "0f83a377-29b9-4f70-b318-cde071309e54",
+      "name": "Build Services JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const orderLines = [\n  { name: 'Konsultacja wdrozeniowa', unit_net_price: 45000, quantity: 3, tax_symbol: '23', unit: 'godz.' },\n  { name: 'Licencja roczna - pakiet podstawowy', unit_net_price: 120000, quantity: 1, tax_symbol: '23', unit: 'szt.' },\n  { name: 'Material szkoleniowy drukowany', unit_net_price: 8000, quantity: 5, tax_symbol: '5', unit: 'szt.' },\n];\n\nconst netTotal = orderLines.reduce(\n  (sum, line) => sum + line.unit_net_price * line.quantity,\n  0,\n);\n\nreturn [\n  {\n    json: {\n      services_json: JSON.stringify(orderLines),\n      line_count: orderLines.length,\n      expected_net_total_groszy: netTotal,\n    },\n  },\n];"
+      },
+      "notes": "Builds the line items the way an order from a shop or a CRM would arrive, then serialises them for Services JSON. All prices are net per unit in groszy (1 PLN = 100 groszy), so 45000 is 450.00 PLN - no decimal point ever reaches inFakt."
+    },
+    {
+      "id": "dc846b5b-970b-4e10-b96e-c301968bda01",
+      "name": "Create Invoice With Items",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "create",
+        "invoiceType": "vat",
+        "kind": "vat",
+        "payment_method": "cash",
+        "currency": "PLN",
+        "client_company_name": "Przykladowa Firma Handlowa Sp. z o.o.",
+        "client_tax_code": "0002220007",
+        "client_country": "PL",
+        "client_street": "Testowa",
+        "client_street_number": "7",
+        "client_city": "Warszawa",
+        "client_post_code": "00-000",
+        "client_business_activity_kind": "other_business",
+        "servicesJson": "={{ $json.services_json }}",
+        "notes": "Przykładowa faktura z n8n z pozycji Services JSON. Dane fikcyjne.",
+        "waitForCompletion": true
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Creates the VAT invoice from the generated Services JSON, which overrides the Services table. Wait For Completion is on, so the node returns the finished document instead of an async reference. Mixed VAT rates (23% and 5%) are kept per line. Payment method is cash on purpose: transfer makes inFakt demand a bank account already saved in the company profile. Switch to transfer once the account has one.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "d47ae79f-b62d-4551-b2c3-55c23004ac78",
+      "name": "Handle Invoice Creation Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "create_invoice"
+            },
+            {
+              "id": "services_json",
+              "name": "services_json",
+              "type": "string",
+              "value": "={{ $(\"Build Services JSON\").item.json.services_json }}"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the async creation. A malformed Services JSON or a rejected VAT rate lands here with the reason inFakt returned."
+    },
+    {
+      "id": "109445d1-dbb2-4f7e-b5bf-eb54f923583e",
+      "name": "Get Invoice With Items",
+      "type": "@infakt/n8n-nodes-infakt.inFakt",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "resource": "invoice",
+        "operation": "get",
+        "invoiceType": "vat",
+        "invoiceUuid": "={{ $json.invoice_uuid || $json.uuid }}"
+      },
+      "credentials": {
+        "inFaktApi": {
+          "id": "REPLACE_ME",
+          "name": "inFakt API"
+        }
+      },
+      "notes": "Reads the invoice back so the stored line items and totals can be compared with what was sent. Amounts are in groszy.",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "4d3c94fc-7383-4225-a9b1-825199fdf982",
+      "name": "Handle Invoice Read Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "stage",
+              "name": "stage",
+              "type": "string",
+              "value": "get_invoice"
+            },
+            {
+              "id": "error_message",
+              "name": "error_message",
+              "type": "string",
+              "value": "={{ $json.error }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Error branch of the read-back. The invoice exists at this point, so only the failed confirmation is recorded."
+    },
+    {
+      "id": "02ed5d34-3dd0-49fb-82e1-52403a10669e",
+      "name": "Summarise Invoice Totals",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "invoice_number",
+              "name": "invoice_number",
+              "type": "string",
+              "value": "={{ $json.number }}"
+            },
+            {
+              "id": "invoice_uuid",
+              "name": "invoice_uuid",
+              "type": "string",
+              "value": "={{ $json.uuid }}"
+            },
+            {
+              "id": "stored_net_price_groszy",
+              "name": "stored_net_price_groszy",
+              "type": "number",
+              "value": "={{ $json.net_price }}"
+            },
+            {
+              "id": "stored_gross_price_groszy",
+              "name": "stored_gross_price_groszy",
+              "type": "number",
+              "value": "={{ $json.gross_price }}"
+            },
+            {
+              "id": "expected_net_total_groszy",
+              "name": "expected_net_total_groszy",
+              "type": "number",
+              "value": "={{ $(\"Build Services JSON\").item.json.expected_net_total_groszy }}"
+            },
+            {
+              "id": "stored_line_count",
+              "name": "stored_line_count",
+              "type": "number",
+              "value": "={{ ($json.services || []).length }}"
+            },
+            {
+              "id": "net_total_matches",
+              "name": "net_total_matches",
+              "type": "boolean",
+              "value": "={{ $json.net_price === $(\"Build Services JSON\").item.json.expected_net_total_groszy }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Compares the net total computed from the order lines with the net total inFakt stored, both in groszy, so a silently dropped or rescaled line shows up immediately."
+    },
+    {
+      "id": "a1302df3-ea5f-4b91-a991-595e4df83366",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -340
+      ],
+      "parameters": {
+        "content": "## Invoice with items from Services JSON\n\nServices JSON overrides the Services table, so the line items can be built upstream from an order and handed over as one JSON array. All prices are net per unit in groszy (45000 = 450.00 PLN); mixed VAT rates are kept per line.\n\nTransfer requires a bank account on the inFakt company profile (Bank Account resource). This example uses cash, so it runs on an account without one.\n\nThe final node compares the net total computed from the order lines with the net total inFakt stored.",
+        "width": 460,
+        "height": 280
+      }
+    }
+  ],
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Build Services JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Services JSON": {
+      "main": [
+        [
+          {
+            "node": "Create Invoice With Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Invoice With Items": {
+      "main": [
+        [
+          {
+            "node": "Get Invoice With Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Invoice Creation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Invoice With Items": {
+      "main": [
+        [
+          {
+            "node": "Summarise Invoice Totals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Handle Invoice Read Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
