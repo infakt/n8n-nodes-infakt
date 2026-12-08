@@ -19,13 +19,13 @@ npm run build
 npm pack
 ```
 
-Skopiuj plik `infakt-n8n-nodes-infakt-0.14.0.tgz` na maszynę lub do kontenera z n8n.
+Skopiuj plik `infakt-n8n-nodes-infakt-1.0.0.tgz` na maszynę lub do kontenera z n8n.
 Jako użytkownik uruchamiający n8n zainstaluj go w katalogu community nodes:
 
 ```bash
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install /sciezka/do/infakt-n8n-nodes-infakt-0.14.0.tgz
+npm install /sciezka/do/infakt-n8n-nodes-infakt-1.0.0.tgz
 ```
 
 Zrestartuj n8n i wyszukaj **inFakt** w panelu node’ów. W trybie kolejkowym udostępnij paczkę

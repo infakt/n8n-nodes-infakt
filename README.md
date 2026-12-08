@@ -19,13 +19,13 @@ npm run build
 npm pack
 ```
 
-Copy the resulting `infakt-n8n-nodes-infakt-0.14.0.tgz` to the machine or container running n8n.
+Copy the resulting `infakt-n8n-nodes-infakt-1.0.0.tgz` to the machine or container running n8n.
 As the user who runs n8n, install it in the community nodes directory:
 
 ```bash
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install /absolute/path/to/infakt-n8n-nodes-infakt-0.14.0.tgz
+npm install /absolute/path/to/infakt-n8n-nodes-infakt-1.0.0.tgz
 ```
 
 Restart n8n and search for **inFakt** in the node panel. For queue mode, make the package available on
