@@ -74,6 +74,10 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The job only reads the code: `n8n-node release` in CI runs lint,
+          # build and `npm publish`, and never pushes to git.
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
