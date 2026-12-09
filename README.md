@@ -8,32 +8,25 @@ An [n8n](https://n8n.io/) community node for the [inFakt](https://www.infakt.pl/
 
 ### Self-hosted n8n
 
-The first public npm release is pending. Until then, build a package from this repository
-with Node.js 24 and install it on your n8n instance.
+The package is published on npm as [`@infakt/n8n-nodes-infakt`](https://www.npmjs.com/package/@infakt/n8n-nodes-infakt).
+An owner or admin can open **Settings → Community Nodes → Install** and enter `@infakt/n8n-nodes-infakt`.
+See [GUI installation in n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation).
+n8n Cloud installation requires [verification by n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes).
 
-```bash
-git clone https://github.com/infakt/n8n-nodes-infakt.git
-cd n8n-nodes-infakt
-npm ci --ignore-scripts
-npm run build
-npm pack
-```
-
-Copy the resulting `infakt-n8n-nodes-infakt-1.0.0.tgz` to the machine or container running n8n.
-As the user who runs n8n, install it in the community nodes directory:
+To install it manually, run this as the user who runs n8n:
 
 ```bash
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install /absolute/path/to/infakt-n8n-nodes-infakt-1.0.0.tgz
+npm install @infakt/n8n-nodes-infakt
 ```
 
 Restart n8n and search for **inFakt** in the node panel. For queue mode, make the package available on
 the main instance and all workers. See [manual installation in n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation).
 
-Once the package is available on npm, an owner or admin can open **Settings → Community Nodes → Install**
-and enter `@infakt/n8n-nodes-infakt`. See [GUI installation in n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation).
-n8n Cloud installation requires [verification by n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes).
+To install a build of this repository instead, run `npm ci --ignore-scripts`, `npm run build` and
+`npm pack` in a clone with Node.js 24, then pass the resulting `.tgz` file to `npm install` in
+`~/.n8n/nodes`.
 
 **Migrating an existing workflow.** If your exported workflow uses the unscoped package
 `n8n-nodes-infakt`, replace the `n8n-nodes-infakt.` prefix in its node types with

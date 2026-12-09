@@ -8,33 +8,26 @@ Node społecznościowy [n8n](https://n8n.io/) do API v3 [inFakt](https://www.inf
 
 ### Self-hosted n8n
 
-Pierwsze publiczne wydanie w npm jest w przygotowaniu. Do tego czasu zbuduj paczkę z tego
-repozytorium w Node.js 24 i zainstaluj ją na swojej instancji n8n.
+Paczka jest dostępna w npm jako [`@infakt/n8n-nodes-infakt`](https://www.npmjs.com/package/@infakt/n8n-nodes-infakt).
+Właściciel lub administrator instancji może wejść w **Settings → Community Nodes → Install**
+i wpisać `@infakt/n8n-nodes-infakt`.
+Zobacz [instrukcję instalacji z interfejsu n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation).
+Instalacja w n8n Cloud wymaga [weryfikacji przez n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes).
 
-```bash
-git clone https://github.com/infakt/n8n-nodes-infakt.git
-cd n8n-nodes-infakt
-npm ci --ignore-scripts
-npm run build
-npm pack
-```
-
-Skopiuj plik `infakt-n8n-nodes-infakt-1.0.0.tgz` na maszynę lub do kontenera z n8n.
-Jako użytkownik uruchamiający n8n zainstaluj go w katalogu community nodes:
+Aby zainstalować paczkę ręcznie, uruchom jako użytkownik uruchamiający n8n:
 
 ```bash
 mkdir -p ~/.n8n/nodes
 cd ~/.n8n/nodes
-npm install /sciezka/do/infakt-n8n-nodes-infakt-1.0.0.tgz
+npm install @infakt/n8n-nodes-infakt
 ```
 
 Zrestartuj n8n i wyszukaj **inFakt** w panelu node’ów. W trybie kolejkowym udostępnij paczkę
 głównej instancji i wszystkim workerom. Zobacz [instrukcję instalacji ręcznej n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/manual-installation).
 
-Po udostępnieniu paczki w npm właściciel lub administrator instancji może wejść w
-**Settings → Community Nodes → Install** i wpisać `@infakt/n8n-nodes-infakt`.
-Zobacz [instrukcję instalacji z interfejsu n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/gui-installation).
-Instalacja w n8n Cloud wymaga [weryfikacji przez n8n](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes).
+Aby zamiast tego zainstalować paczkę zbudowaną z tego repozytorium, uruchom w jego klonie
+(Node.js 24) `npm ci --ignore-scripts`, `npm run build` i `npm pack`, a powstały plik `.tgz`
+podaj do `npm install` w `~/.n8n/nodes`.
 
 **Migracja istniejącego workflow.** Jeśli wyeksportowany workflow korzysta z paczki
 `n8n-nodes-infakt`, przed importem zamień prefiks `n8n-nodes-infakt.` w typach node’ów na

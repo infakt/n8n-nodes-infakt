@@ -1,6 +1,6 @@
 {
   "name": "@infakt/n8n-nodes-infakt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "n8n community node for the inFakt API v3",
   "license": "MIT",
   "homepage": "https://github.com/infakt/n8n-nodes-infakt#readme",
