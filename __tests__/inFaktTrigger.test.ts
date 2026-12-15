@@ -216,6 +216,7 @@ describe('InFaktTrigger version 2 - secret from the inFakt Webhook credential', 
 	it('shows the secret field and the upgrade notice only on version 1', () => {
 		const props = node.description.properties;
 		expect(props.find((p) => p.name === 'signingSecret')?.displayOptions).toEqual({ show: { '@version': [1] } });
+		expect(props.find((p) => p.name === 'signingSecret')?.required).toBe(true);
 		expect(props.find((p) => p.name === 'upgradeNotice')?.displayOptions).toEqual({ show: { '@version': [1] } });
 		expect(node.description.defaultVersion).toBe(2);
 		expect(node.description.credentials).toEqual([

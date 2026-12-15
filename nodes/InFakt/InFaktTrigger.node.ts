@@ -180,7 +180,7 @@ export class InFaktTrigger implements INodeType {
 			},
 			{
 				displayName:
-					'inFakt has no API for registering webhooks. Copy the <b>Production URL</b> above into inFakt: Ustawienia, Inne opcje, Webhooki (app.infakt.pl/app/webhooki), activate this workflow and click Zweryfikuj there - this node answers the verification itself. Then copy the secret key of the webhook from inFakt into <b>Signing Secret</b> below: no event starts the workflow until it is set.',
+					"inFakt has no API for registering webhooks. Copy the <b>Production URL</b> above into inFakt: Ustawienia, Inne opcje, Webhooki (app.infakt.pl/app/webhooki), and click Zweryfikuj there once this workflow is active - this node answers the verification itself. n8n activates this version only with the webhook's secret key in <b>Signing Secret</b> below; for a new webhook, whose secret inFakt shows only after verification, add a new inFakt Trigger node instead.",
 				name: 'setupNoticeV1',
 				type: 'notice',
 				default: '',
@@ -209,9 +209,10 @@ export class InFaktTrigger implements INodeType {
 				type: 'string',
 				typeOptions: { password: true },
 				default: '',
+				required: true,
 				displayOptions: { show: { '@version': [1] } },
 				description:
-					"The secret key from the webhook's details in inFakt. Required for events: until it is set, every event is refused with 401 and starts nothing - only the Zweryfikuj handshake is answered. A request whose X-Infakt-Signature does not match is refused the same way.",
+					"The secret key from the webhook's details in inFakt. Every event is checked against it: a request whose X-Infakt-Signature does not match, or any event while the secret is empty, is refused with 401 and starts nothing.",
 			},
 		],
 	};

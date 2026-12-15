@@ -949,7 +949,8 @@ too.
 
 **Upgrading from version 1.** The first version of the node kept the secret in a **Signing
 Secret** field on the node, which n8n stores unencrypted with the workflow and includes in every
-export. Workflows built with it keep working and show a notice. To move: create the inFakt Webhook
+export. Workflows built with it keep working and show a notice; n8n activates them only with the
+**Signing Secret** field filled in. To move: create the inFakt Webhook
 API credential with the same secret, add a new inFakt Trigger node, choose the credential, connect
 it in place of the old one and delete the old node. The new node has a new URL, so enter it in
 inFakt and click Zweryfikuj again. Consider generating a new secret in inFakt if old exports may
