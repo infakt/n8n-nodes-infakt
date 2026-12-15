@@ -22,22 +22,22 @@ type InvoiceType =
 export interface InvoiceTypeConfig {
 	type: InvoiceType;
 	label: string;
-	endpoint: string;          // bez wiodącego slasha, np. 'invoices'
-	envelope: string;          // klucz body, np. 'invoice'
-	forcedKind?: string;       // hardcoded kind w payloadzie (vat_correction/advance/final)
-	userKind?: boolean;        // true gdy użytkownik wybiera kind (vat/proforma)
+	endpoint: string;          // no leading slash, e.g. 'invoices'
+	envelope: string;          // body key, e.g. 'invoice'
+	forcedKind?: string;       // kind hardcoded in the payload (vat_correction/advance/final)
+	userKind?: boolean;        // true when the user picks the kind (vat/proforma)
 	fields: readonly string[];
 	serviceFields: readonly string[];
 	requiresServices: boolean;
-	findFilter?: Record<string, string>;        // zawsze doklejany do qs w find
-	searchByRansack: Record<string, string>;    // searchBy -> klucz Ransack
-	searchByValues?: Record<string, Record<string, string>>;  // searchBy -> wartosc z UI -> wartosc dla API
+	findFilter?: Record<string, string>;        // always added to the Find query string
+	searchByRansack: Record<string, string>;    // searchBy -> Ransack key
+	searchByValues?: Record<string, Record<string, string>>;  // searchBy -> UI value -> API value
 	requiredOnCreate: string[];
 	operations: string[];
 	nextNumberKind?: string;
-	nextNumberEndpoint?: string;   // kolekcja z własną trasą next_number, gdy inna niż 'invoices'
-	syncMarkPaid?: boolean;        // Mark Paid przez /{endpoint}/{uuid}/paid.json - trasa async daje 404
-	actionEndpoint?: string;       // Send Email, Mark Accounted i Send to KSeF, gdy żyją tylko pod inną kolekcją
+	nextNumberEndpoint?: string;   // collection with its own next_number route, when not 'invoices'
+	syncMarkPaid?: boolean;        // Mark Paid through /{endpoint}/{uuid}/paid.json - the async route answers 404
+	actionEndpoint?: string;       // Send Email, Mark Accounted and Send to KSeF, when they live only under another collection
 	uuidParam: string;
 	deleteKey: string;
 	entityLabel: string;
@@ -52,21 +52,22 @@ const STANDARD_SEARCH: Record<string, string> = {
 	invoice_date_to: 'q[invoice_date_lteq]',
 };
 
-// Operacje wspólne dla każdej faktury żyjącej pod /invoices.
+// Operations shared by every invoice that lives under /invoices.
 const STANDARD_OPS = [
 	'create', 'getAsyncStatus', 'get', 'find', 'update', 'delete',
 	'getPdf', 'sendEmail', 'markPaid', 'getPaidStatus', 'markAccounted',
-	// KSeF przyjmuje fakturę VAT, korygującą, zaliczkową, końcową i marżową - dokładnie typy,
-	// które budują listę operacji na tej bazie. OSS i raport fiskalny mają własne listy.
+	// KSeF accepts VAT, corrective, advance, final and margin invoices - exactly the types whose
+	// operation lists are built on this base. OSS and the fiscal report have lists of their own.
 	'sendToKsef', 'downloadKsefXml',
 ];
 
-// Korektę, zaliczkę, fakturę końcową i fakturę marży inFakt oznacza jako opłacone tylko synchronicznie: /async/.../paid.json
-// daje dla nich 404, a zwykłe /{endpoint}/{uuid}/paid.json oznacza dokument od razu (sprawdzone na
-// koncie produkcyjnym 2026-11-02). Nie ma więc referencji, którą rozwiązywałby Get Paid Status.
+// inFakt marks a correction, an advance, a final invoice and a margin invoice as paid only
+// synchronously: /async/.../paid.json answers 404 for them, while the plain
+// /{endpoint}/{uuid}/paid.json marks the document at once (verified on the production account,
+// 2026-11-02). So there is no reference for Get Paid Status to resolve.
 const SYNC_PAID_OPS = STANDARD_OPS.filter((op) => op !== 'getPaidStatus');
 
-// Faktura VAT dokłada numerację i funkcje udostępniania, które inFakt wystawia tylko dla niej.
+// The VAT invoice adds numbering and the sharing features that inFakt offers for it alone.
 const VAT_OPS = [
 	...STANDARD_OPS,
 	'getNextNumber',
@@ -144,7 +145,7 @@ export const INVOICE_TYPE_CONFIG: Record<InvoiceType, InvoiceTypeConfig> = {
 	margin: {
 		type: 'margin', label: 'Margin Invoice', endpoint: 'margin_invoices', envelope: 'margin_invoice',
 		// With an { invoice } envelope inFakt drops the client and refuses every margin invoice
-		// (client_id: Proszę wybrać klienta.) and silently ignores updates - on production as well as
+		// ("client_id: Proszę wybrać klienta.") and silently ignores updates - on production as well as
 		// the sandbox. Lines carry the sell price and margin of their own; a VAT-style line with
 		// gross_price makes inFakt fail with an internal error.
 		forcedKind: 'margin', fields: MARGIN_INVOICE_FIELDS, serviceFields: MARGIN_SERVICE_FIELDS,

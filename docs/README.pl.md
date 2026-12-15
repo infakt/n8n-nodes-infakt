@@ -941,7 +941,8 @@ sprawdza `event.uuid`.
 
 **Przejście z wersji 1.** Pierwsza wersja węzła trzymała sekret w polu **Signing Secret** węzła,
 które n8n zapisuje bez szyfrowania razem z przepływem i dołącza do każdego eksportu. Przepływy
-zbudowane na niej działają dalej i pokazują komunikat. Żeby przejść: utwórz poświadczenie inFakt
+zbudowane na niej działają dalej i pokazują komunikat; n8n aktywuje je tylko z wypełnionym polem
+**Signing Secret**. Żeby przejść: utwórz poświadczenie inFakt
 Webhook API z tym samym sekretem, dodaj nowy węzeł inFakt Trigger, wybierz poświadczenie, podłącz
 go w miejsce starego i usuń stary węzeł. Nowy węzeł ma nowy adres, więc wpisz go w inFakt i kliknij
 ponownie Zweryfikuj. Jeśli stare eksporty mogły trafić do innych osób, wygeneruj w inFakt nowy
